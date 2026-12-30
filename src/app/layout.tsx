@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import InstallApp from './install-app';
+import ThemeToggle from './theme-toggle';
 
 const site = 'https://chatify-sand-three.vercel.app';
 export const metadata: Metadata = {
@@ -20,5 +21,5 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#090b12' };
 export default function RootLayout({children}:{children:React.ReactNode}) {
-    return <html lang="en"><body suppressHydrationWarning>{children}<InstallApp /></body></html>;
+    return <html lang="en"><body suppressHydrationWarning>{children}<InstallApp /><ThemeToggle /></body></html>;
 }
