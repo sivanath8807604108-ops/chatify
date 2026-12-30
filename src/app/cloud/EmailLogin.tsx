@@ -10,6 +10,7 @@ export default function EmailLogin({ supabase }: { supabase: SupabaseClient }) {
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,12 +54,13 @@ export default function EmailLogin({ supabase }: { supabase: SupabaseClient }) {
   }
 
   function createAccount() {
-    if (!email.trim() || password.length < 6) {
-      setMessage('Enter your email and a password of at least 6 characters.');
+    const name = displayName.trim().replace(/\s+/g, ' ');
+    if (!name || name.length > 40 || !email.trim() || password.length < 6) {
+      setMessage('Enter a display name (up to 40 characters), email, and password of at least 6 characters.');
       return;
     }
     run(async () => {
-      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name } } });
       if (error) throw error;
       if (!data.session) {
         showCodeBox('Enter the code sent to your email. No code? You may already have an account, so go back and sign in.');
@@ -68,6 +70,10 @@ export default function EmailLogin({ supabase }: { supabase: SupabaseClient }) {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!codeSent && mode === 'password' && signUp) {
+      createAccount();
+      return;
+    }
     run(async () => {
       if (codeSent) {
         const { error } = await supabase.auth.verifyOtp({
@@ -78,8 +84,6 @@ export default function EmailLogin({ supabase }: { supabase: SupabaseClient }) {
         if (error) throw error;
       } else if (mode === 'code') {
         await sendCode();
-      } else if (signUp) {
-        createAccount();
       } else {
         await signIn();
       }
@@ -100,6 +104,13 @@ export default function EmailLogin({ supabase }: { supabase: SupabaseClient }) {
 
       {!codeSent ? (
         <>
+          {signUp && mode === 'password' && (
+            <label style={label}>
+              Display name
+              <input style={input} type="text" autoComplete="nickname" required maxLength={40} value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)} />
+            </label>
+          )}
           <label style={label}>
             Email
             <input style={input} type="email" autoComplete="email" required value={email}
