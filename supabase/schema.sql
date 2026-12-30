@@ -402,3 +402,25 @@ drop policy if exists milestones_read on public.milestones; create policy milest
 drop policy if exists milestones_create on public.milestones; create policy milestones_create on public.milestones for insert to authenticated with check(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
 drop policy if exists milestones_edit on public.milestones; create policy milestones_edit on public.milestones for update to authenticated using(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id))) with check(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
 drop policy if exists milestones_delete on public.milestones; create policy milestones_delete on public.milestones for delete to authenticated using(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
+
+
+create table if not exists public.message_reactions(id uuid primary key default gen_random_uuid(),group_id uuid not null references public.groups(id) on delete cascade,message_id uuid not null references public.messages(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,emoji text not null check(emoji in ('👍','❤️','😂','🎉')),created_at timestamptz not null default now(),unique(message_id,user_id,emoji));
+create index if not exists message_reactions_group_idx on public.message_reactions(group_id,message_id);
+alter table public.message_reactions enable row level security; revoke all on public.message_reactions from public,anon; grant select,insert,delete on public.message_reactions to authenticated;
+drop policy if exists message_reactions_read on public.message_reactions; create policy message_reactions_read on public.message_reactions for select to authenticated using(public.is_group_member(group_id));
+drop policy if exists message_reactions_add on public.message_reactions; create policy message_reactions_add on public.message_reactions for insert to authenticated with check(user_id=auth.uid() and public.is_group_member(group_id) and exists(select 1 from public.messages m where m.id=message_reactions.message_id and m.group_id=message_reactions.group_id));
+drop policy if exists message_reactions_remove on public.message_reactions; create policy message_reactions_remove on public.message_reactions for delete to authenticated using(user_id=auth.uid() and public.is_group_member(group_id));
+
+create table if not exists public.milestone_streak_days (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  activity_date date not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, activity_date)
+);
+alter table public.milestone_streak_days enable row level security;
+revoke all on public.milestone_streak_days from public, anon;
+grant select, insert on public.milestone_streak_days to authenticated;
+drop policy if exists milestone_streak_days_read_own on public.milestone_streak_days;
+create policy milestone_streak_days_read_own on public.milestone_streak_days for select to authenticated using (user_id = auth.uid());
+drop policy if exists milestone_streak_days_insert_own on public.milestone_streak_days;
+create policy milestone_streak_days_insert_own on public.milestone_streak_days for insert to authenticated with check (user_id = auth.uid());
