@@ -29,3 +29,4 @@ CHATIFY is a Next.js application and can be deployed from this folder with the V
 Use `npx vercel` to sign in and link this folder, then verify a preview deployment. After checking sign-in, group creation and joining, private contact messaging, tasks, and file uploads, use `npx vercel --prod` to deploy. Set the production site URL in Supabase Auth’s site URL and redirect URL settings.
 
 To roll back application code, promote or redeploy the last known-good Vercel deployment. Database migrations should use a new corrective migration; rolling back app code does not reverse database changes. Keep Supabase backups enabled before production migrations.
+Deployment trigger
