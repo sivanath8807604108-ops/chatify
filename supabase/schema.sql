@@ -382,3 +382,23 @@ for each row execute function public.create_profile_for_new_user();
 insert into public.profiles(id, display_name)
 select u.id, nullif(trim(u.raw_user_meta_data ->> 'display_name'), '') from auth.users u
 on conflict (id) do update set display_name = coalesce(public.profiles.display_name, excluded.display_name);
+
+
+-- Public profile avatars; members control writes to their own storage folder.
+alter table public.profiles add column if not exists avatar_path text;
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types) values ('avatars','avatars',true,2097152,array['image/jpeg','image/png','image/webp']) on conflict (id) do update set public=true,file_size_limit=2097152,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+drop policy if exists avatars_public_read on storage.objects; create policy avatars_public_read on storage.objects for select to public using(bucket_id='avatars');
+drop policy if exists avatars_insert_own_folder on storage.objects; create policy avatars_insert_own_folder on storage.objects for insert to authenticated with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
+drop policy if exists avatars_update_own_folder on storage.objects; create policy avatars_update_own_folder on storage.objects for update to authenticated using(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
+drop policy if exists avatars_delete_own_folder on storage.objects; create policy avatars_delete_own_folder on storage.objects for delete to authenticated using(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
+
+drop policy if exists profiles_private_chat_read on public.profiles; create policy profiles_private_chat_read on public.profiles for select to authenticated using (exists (select 1 from public.private_conversation_members mine join public.private_conversation_members theirs on theirs.conversation_id=mine.conversation_id where mine.user_id=auth.uid() and theirs.user_id=profiles.id));
+
+
+create table if not exists public.milestones (id uuid primary key default gen_random_uuid(),task_id uuid not null references public.tasks(id) on delete cascade,title text not null check(char_length(trim(title)) between 1 and 120),position integer not null default 0,completed_at timestamptz);
+create index if not exists milestones_task_position_idx on public.milestones(task_id,position);
+alter table public.milestones enable row level security; revoke all on public.milestones from public,anon; grant select,insert,update,delete on public.milestones to authenticated;
+drop policy if exists milestones_read on public.milestones; create policy milestones_read on public.milestones for select to authenticated using(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
+drop policy if exists milestones_create on public.milestones; create policy milestones_create on public.milestones for insert to authenticated with check(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
+drop policy if exists milestones_edit on public.milestones; create policy milestones_edit on public.milestones for update to authenticated using(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id))) with check(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
+drop policy if exists milestones_delete on public.milestones; create policy milestones_delete on public.milestones for delete to authenticated using(exists(select 1 from public.tasks t where t.id=milestones.task_id and public.is_group_member(t.group_id)));
